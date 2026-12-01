@@ -54,13 +54,39 @@ a greyed row pins it above the cap. In the picker, the header shows the active
 window (`window: assistant ≤ 10`) and out-of-window rows are greyed with a
 `(window)` tag.
 
-The default can be set in `~/.pi/agent/settings.json` (`null` = off):
+### Changing the config
+
+Interactively in the TUI:
+
+```
+/mc config
+```
+
+opens a dialogue with two rows — **mode** (`←`/`→` or Space cycles
+`off` → `tool` → `assistant` → `user`) and **window** (type digits, Backspace
+deletes, `←`/`→` adjusts). `Enter` saves, `Esc`/`Ctrl+C` cancels.
+
+Or directly, without opening the dialogue (also works in a headless session):
+
+```
+/mc config tool 10       # keep only the latest 10 tool-call units
+/mc config assistant 5   # keep the latest 5 assistant messages + 5 tool calls
+/mc config user 8        # keep the latest 8 user, assistant and tool units each
+/mc config off           # disable window filtering
+```
+
+Invalid input (unknown mode, non-integer or negative N) is rejected with an
+error message and changes nothing.
+
+As a session-independent default, set it in `~/.pi/agent/settings.json`
+(`null` = off, the out-of-the-box default):
 
 ```json
 { "manage-context": { "mode": "assistant", "window": 10 } }
 ```
 
-`/mc config` overrides the file for the session.
+Anything set via `/mc config` is stored in the session state and overrides the
+file for that session — including `/mc config off`.
 
 ## Agent tools
 
