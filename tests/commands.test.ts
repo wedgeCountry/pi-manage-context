@@ -1,7 +1,7 @@
 /**
  * Tests for the /manage_context argument parsing: the optional `auto`
  * argument that runs the context-autoselect subagent right away, and the
- * `config` subcommand that sets the context-window limit.
+ * `window` subcommand that sets the context-window limit.
  */
 import { describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, SessionEntry } from "@earendil-works/pi-coding-agent";
@@ -57,32 +57,32 @@ describe("registerCommands", () => {
 	});
 });
 
-describe("/mc config subcommand", () => {
-	it("'config off' persists a null windowConfig and notifies", async () => {
+describe("/mc window subcommand", () => {
+	it("'window off' persists a null windowConfig and notifies", async () => {
 		const { handler, ctx, notifies } = setup();
-		await handler("config off", ctx as never);
+		await handler("window off", ctx as never);
 		expect(loadState(ctx).windowConfig).toEqual({ mode: null, window: null });
 		expect(notifies.at(-1)).toContain("off");
 	});
 
-	it("'config tool 10' persists { mode: tool, window: 10 } and notifies", async () => {
+	it("'window tool 10' persists { mode: tool, window: 10 } and notifies", async () => {
 		const { handler, ctx, notifies } = setup();
-		await handler("config tool 10", ctx as never);
+		await handler("window tool 10", ctx as never);
 		expect(loadState(ctx).windowConfig).toEqual({ mode: "tool", window: 10 });
 		expect(notifies.at(-1)).toContain("tool ≤ 10");
 	});
 
 	it("invalid args notify an error and persist nothing", async () => {
 		const { handler, ctx, notifies, entries } = setup();
-		await handler("config tool banana", ctx as never);
-		expect(notifies.at(-1)).toContain("mc config:");
+		await handler("window tool banana", ctx as never);
+		expect(notifies.at(-1)).toContain("mc window:");
 		expect(loadState(ctx).windowConfig).toBeUndefined();
 		expect(entries).toHaveLength(0);
 	});
 
-	it("bare 'config' without a UI warns instead of opening a dialogue", async () => {
+	it("bare 'window' without a UI warns instead of opening a dialogue", async () => {
 		const { handler, ctx, notifies, entries } = setup();
-		await handler("config", ctx as never);
+		await handler("window", ctx as never);
 		expect(notifies.at(-1)).toContain("interactive terminal");
 		expect(entries).toHaveLength(0);
 	});
