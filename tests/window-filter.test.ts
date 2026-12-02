@@ -16,7 +16,7 @@ import {
 	isWindowActive,
 	NO_WINDOW,
 	normalizeWindowConfig,
-	parseWindowConfigArgs,
+	parseWindowArgs,
 	readSettingsWindowConfig,
 	resolveWindowConfig,
 } from "../src/window-filter.ts";
@@ -234,17 +234,17 @@ describe("handleContext (context hook)", () => {
 	});
 });
 
-describe("parseWindowConfigArgs (/mc config args)", () => {
+describe("parseWindowArgs (/mc window args)", () => {
 	it("parses 'off' and '<mode> <N>'", () => {
-		expect(parseWindowConfigArgs("off")).toEqual({ ok: true, config: NO_WINDOW });
-		expect(parseWindowConfigArgs("tool 10")).toEqual({ ok: true, config: { mode: "tool", window: 10 } });
-		expect(parseWindowConfigArgs(" assistant 0 ")).toEqual({ ok: true, config: { mode: "assistant", window: 0 } });
-		expect(parseWindowConfigArgs("user 3")).toEqual({ ok: true, config: { mode: "user", window: 3 } });
+		expect(parseWindowArgs("off")).toEqual({ ok: true, config: NO_WINDOW });
+		expect(parseWindowArgs("tool 10")).toEqual({ ok: true, config: { mode: "tool", window: 10 } });
+		expect(parseWindowArgs(" assistant 0 ")).toEqual({ ok: true, config: { mode: "assistant", window: 0 } });
+		expect(parseWindowArgs("user 3")).toEqual({ ok: true, config: { mode: "user", window: 3 } });
 	});
 
-	it("rejects malformed input", () => {
-		for (const bad of ["", "tool", "tool abc", "tool -1", "tool 1.5", "tool 3 extra", "bogus 3", "off 3"]) {
-			expect(parseWindowConfigArgs(bad).ok).toBe(false);
+	it("rejects malformed input (bare 'window' and 'edit' are handled by the caller)", () => {
+		for (const bad of ["", "edit", "tool", "tool abc", "tool -1", "tool 1.5", "tool 3 extra", "bogus 3", "off 3"]) {
+			expect(parseWindowArgs(bad).ok).toBe(false);
 		}
 	});
 });

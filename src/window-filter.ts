@@ -10,7 +10,7 @@
  * keeps the latest N assistant messages AND the latest N tool-call units).
  *
  * Configuration sources, in precedence order:
- *   1. state.windowConfig — set via /mc config, persisted in the session
+ *   1. state.windowConfig — set via /mc window, persisted in the session
  *      state; when present it fully replaces the settings.json default
  *      (so "off" can override a settings.json value).
  *   2. <agentDir>/settings.json under the "manage-context" key, e.g.
@@ -65,7 +65,7 @@ export function isWindowActive(config: WindowConfig): boolean {
 }
 
 /**
- * Resolve the effective window config: a persisted /mc config block wins
+ * Resolve the effective window config: a persisted /mc window block wins
  * over the settings.json default; absent block means inherit settings.
  */
 export function resolveWindowConfig(state: ManageContextState, settingsConfig?: WindowConfig): WindowConfig {
@@ -124,11 +124,13 @@ export type WindowConfigArgs =
 	| { ok: false; error: string };
 
 /**
- * Parse the non-interactive `/mc config` arguments:
- *   "off"                  → filtering off
+ * Parse the non-interactive `/mc window` arguments:
+ *   "off"                       → filtering off
  *   "<tool|assistant|user> <N>" → that mode, window N (non-negative integer)
+ * Bare "window" (display) and "window edit" (dialogue) are handled by the
+ * caller before this parser runs.
  */
-export function parseWindowConfigArgs(args: string): WindowConfigArgs {
+export function parseWindowArgs(args: string): WindowConfigArgs {
 	const trimmed = args.trim();
 	if (trimmed === "off") return { ok: true, config: { ...NO_WINDOW } };
 	const parts = trimmed.split(/\s+/);

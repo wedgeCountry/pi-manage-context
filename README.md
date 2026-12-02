@@ -18,9 +18,10 @@ pi install --global git:github.com/wedgeCountry/pi-manage-context.git # global
 | `/manage_context auto [focus]` (alias `/mc auto [focus]`) | Run the `context-autoselect` subagent right away (no picker), optionally with a focus description; unselected units are hidden on the next model turn |
 | `/manage_context <provider>/<modelId>` | Set the compression model, then open the picker |
 | `/manage_context model` | Print the configured compression model |
-| `/manage_context config` (alias `/mc config`) | Interactive context-window dialogue: one mode (`off`/`tool`/`assistant`/`user`) + a window N |
-| `/manage_context config off` | Disable context-window filtering for this session |
-| `/manage_context config <tool\|assistant\|user> <N>` | Set the window directly: keep only the latest N units per kind of that category |
+| `/manage_context window` (alias `/mc window`) | Show the current context-window setting |
+| `/manage_context window edit` | Interactive context-window dialogue: one mode (`off`/`tool`/`assistant`/`user`) + a window N |
+| `/manage_context window off` | Disable context-window filtering for this session |
+| `/manage_context window <tool\|assistant\|user> <N>` | Set the window directly: keep only the latest N units per kind of that category |
 | `/export_context [filename.md]` | Export the summarized context as markdown (timestamped name if omitted) |
 | `/toggle-read-hook` | Toggle auto-unselecting earlier `read()` results of the same file (default: off) |
 
@@ -43,7 +44,7 @@ export, or the model's context.
 
 ## Context window limiting
 
-`/mc config` sets a single window limit: a **mode** (`tool`, `assistant` or
+`/mc window` sets a single window limit: a **mode** (`tool`, `assistant` or
 `user`) and a **window** N. While active, only the latest N units *per message
 kind* of that category reach the model — tool = tool-call units, assistant =
 assistant messages + tool calls, user = all of those + user messages. Older
@@ -54,25 +55,31 @@ a greyed row pins it above the cap. In the picker, the header shows the active
 window (`window: assistant ≤ 10`) and out-of-window rows are greyed with a
 `(window)` tag.
 
-### Changing the config
+### Changing the window
 
-Interactively in the TUI:
+Show the current setting (works without an interactive terminal):
 
 ```
-/mc config
+/mc window
+```
+
+Edit interactively in the TUI:
+
+```
+/mc window edit
 ```
 
 opens a dialogue with two rows — **mode** (`←`/`→` or Space cycles
 `off` → `tool` → `assistant` → `user`) and **window** (type digits, Backspace
 deletes, `←`/`→` adjusts). `Enter` saves, `Esc`/`Ctrl+C` cancels.
 
-Or directly, without opening the dialogue (also works in a headless session):
+Or set it directly:
 
 ```
-/mc config tool 10       # keep only the latest 10 tool-call units
-/mc config assistant 5   # keep the latest 5 assistant messages + 5 tool calls
-/mc config user 8        # keep the latest 8 user, assistant and tool units each
-/mc config off           # disable window filtering
+/mc window tool 10       # keep only the latest 10 tool-call units
+/mc window assistant 5   # keep the latest 5 assistant messages + 5 tool calls
+/mc window user 8        # keep the latest 8 user, assistant and tool units each
+/mc window off           # disable window filtering
 ```
 
 Invalid input (unknown mode, non-integer or negative N) is rejected with an
@@ -85,8 +92,8 @@ As a session-independent default, set it in `~/.pi/agent/settings.json`
 { "manage-context": { "mode": "assistant", "window": 10 } }
 ```
 
-Anything set via `/mc config` is stored in the session state and overrides the
-file for that session — including `/mc config off`.
+Anything set via `/mc window` is stored in the session state and overrides the
+file for that session — including `/mc window off`.
 
 ## Agent tools
 

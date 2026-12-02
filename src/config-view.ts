@@ -1,5 +1,5 @@
 /**
- * Interactive `/mc config` dialogue: one mode row cycling
+ * Interactive `/mc window edit` dialogue: one mode row cycling
  * off → tool → assistant → user, and one window row holding a non-negative
  * integer. Enter saves through onSave (the caller persists it), esc/ctrl+c
  * cancels through onCancel. Rendering + keypress forwarding only — the

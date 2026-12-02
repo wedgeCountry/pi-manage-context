@@ -7,13 +7,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { parseAutoArgs, registerCommands } from "../src/commands.ts";
 import { loadState } from "../src/state.ts";
-import { makeHarness } from "./helpers.ts";
+import { customEntry, makeHarness } from "./helpers.ts";
 
 type CommandHandler = (args: string, ctx: never) => Promise<void>;
 
 /** Register the commands on a harness pi (appendEntry-backed) and return the /manage_context handler. */
-function setup() {
-	const entries: SessionEntry[] = [];
+function setup(entries: SessionEntry[] = []) {
 	const { pi: basePi, ctx, notifies } = makeHarness(entries);
 	const registerCommand = vi.fn();
 	const pi = Object.assign(basePi, { registerCommand }) as unknown as ExtensionAPI;
@@ -57,32 +56,54 @@ describe("registerCommands", () => {
 	});
 });
 
-describe("/mc config subcommand", () => {
-	it("'config off' persists a null windowConfig and notifies", async () => {
+describe("/mc window subcommand", () => {
+	it("'window off' persists a null windowConfig and notifies", async () => {
 		const { handler, ctx, notifies } = setup();
-		await handler("config off", ctx as never);
+		await handler("window off", ctx as never);
 		expect(loadState(ctx).windowConfig).toEqual({ mode: null, window: null });
 		expect(notifies.at(-1)).toContain("off");
 	});
 
-	it("'config tool 10' persists { mode: tool, window: 10 } and notifies", async () => {
+	it("'window tool 10' persists { mode: tool, window: 10 } and notifies", async () => {
 		const { handler, ctx, notifies } = setup();
-		await handler("config tool 10", ctx as never);
+		await handler("window tool 10", ctx as never);
 		expect(loadState(ctx).windowConfig).toEqual({ mode: "tool", window: 10 });
 		expect(notifies.at(-1)).toContain("tool ≤ 10");
 	});
 
+	it("bare 'window' displays the current setting and persists nothing", async () => {
+		const { handler, ctx, notifies, entries } = setup();
+		await handler("window", ctx as never);
+		expect(notifies.at(-1)).toContain("Context window: off");
+		expect(entries).toHaveLength(0);
+	});
+
+	it("bare 'window' shows a session-set window with its source", async () => {
+		const entries: SessionEntry[] = [
+			customEntry("s1", "manage-context", {
+				version: 3,
+				marks: {},
+				readHookEnabled: false,
+				windowConfig: { mode: "assistant", window: 5 },
+			}),
+		];
+		const { handler, ctx, notifies } = setup(entries);
+		await handler("window", ctx as never);
+		expect(notifies.at(-1)).toContain("assistant ≤ 5");
+		expect(notifies.at(-1)).toContain("set this session");
+	});
+
 	it("invalid args notify an error and persist nothing", async () => {
 		const { handler, ctx, notifies, entries } = setup();
-		await handler("config tool banana", ctx as never);
-		expect(notifies.at(-1)).toContain("mc config:");
+		await handler("window tool banana", ctx as never);
+		expect(notifies.at(-1)).toContain("mc window:");
 		expect(loadState(ctx).windowConfig).toBeUndefined();
 		expect(entries).toHaveLength(0);
 	});
 
-	it("bare 'config' without a UI warns instead of opening a dialogue", async () => {
+	it("'window edit' without a UI warns instead of opening a dialogue", async () => {
 		const { handler, ctx, notifies, entries } = setup();
-		await handler("config", ctx as never);
+		await handler("window edit", ctx as never);
 		expect(notifies.at(-1)).toContain("interactive terminal");
 		expect(entries).toHaveLength(0);
 	});

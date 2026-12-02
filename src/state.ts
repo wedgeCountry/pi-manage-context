@@ -50,7 +50,7 @@ export interface ManageContextState {
 	marks: Record<string, MarkInfo>;
 	/** Switch checked by the read tool's "tool_result" hook. Toggled via /toggle-read-hook. */
 	readHookEnabled: boolean;
-	/** /mc config override; when present it fully replaces the settings.json window default. */
+	/** /mc window override; when present it fully replaces the settings.json window default. */
 	windowConfig?: WindowConfig;
 }
 

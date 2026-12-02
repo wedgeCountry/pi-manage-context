@@ -17,7 +17,7 @@ import type {
 import { exportUnitsToMarkdown } from "./markdown-export.ts";
 import { loadState, saveState } from "./state.ts";
 import { buildTurnUnitGroups, visibleTurnUnits } from "./turn-units.ts";
-import { computeWindowExcluded, isWindowActive, loadSettingsWindowConfig, parseWindowConfigArgs, resolveWindowConfig } from "./window-filter.ts";
+import { computeWindowExcluded, isWindowActive, loadSettingsWindowConfig, parseWindowArgs, resolveWindowConfig } from "./window-filter.ts";
 import { WindowConfigView } from "./config-view.ts";
 import { runAutoSelect } from "./tools/context-autoselect-engine.ts";
 import { ManageContextView } from "./view.ts";
@@ -57,22 +57,37 @@ async function runAutoSelectCommand(pi: ExtensionAPI, ctx: ExtensionCommandConte
 }
 
 /**
- * Handle the `/mc config` subcommand: bare `config` opens the interactive
- * dialogue (needs a UI); `config off` / `config <tool|assistant|user> <N>`
- * set the window directly and persist it as the session's windowConfig
- * override (which takes precedence over the agent-dir settings.json).
+ * Handle the `/mc window` subcommand:
+ *   bare `window`            → display the current window setting (no UI needed)
+ *   `window edit`            → open the interactive dialogue (needs a UI)
+ *   `window off`             → disable window filtering
+ *   `window <tool|assistant|user> <N>` → set mode + window directly
+ * Set values persist as the session's windowConfig override, which takes
+ * precedence over the agent-dir settings.json default.
  */
-async function runConfigCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext, args: string): Promise<void> {
+async function runWindowCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext, args: string): Promise<void> {
 	const state = loadState(ctx);
+	const settingsDefault = loadSettingsWindowConfig();
 	if (args === "") {
+		const current = resolveWindowConfig(state, settingsDefault);
+		const source = state.windowConfig !== undefined ? "set this session" : "default from settings.json";
+		ctx.ui.notify(
+			isWindowActive(current)
+				? `Context window: ${current.mode} ≤ ${current.window} (${source})`
+				: `Context window: off (${source})`,
+			"info",
+		);
+		return;
+	}
+	if (args === "edit") {
 		if (!ctx.hasUI) {
 			ctx.ui.notify(
-				"mc config needs an interactive terminal — use '/mc config <tool|assistant|user> <N>' or '/mc config off'",
+				"mc window edit needs an interactive terminal — use '/mc window <tool|assistant|user> <N>' or '/mc window off'",
 				"warning",
 			);
 			return;
 		}
-		const current = resolveWindowConfig(state, loadSettingsWindowConfig());
+		const current = resolveWindowConfig(state, settingsDefault);
 		await ctx.ui.custom<void>(
 			(tui, theme, _kb, done) =>
 				new WindowConfigView(
@@ -88,16 +103,16 @@ async function runConfigCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext, 
 				),
 			{ overlay: true, overlayOptions: { width: "100%", maxHeight: "100%" } },
 		);
-		const active = resolveWindowConfig(state, loadSettingsWindowConfig());
+		const active = resolveWindowConfig(state, settingsDefault);
 		ctx.ui.notify(
 			isWindowActive(active) ? `Context window: ${active.mode} ≤ ${active.window}` : "Context window filtering off",
 			"info",
 		);
 		return;
 	}
-	const parsed = parseWindowConfigArgs(args);
+	const parsed = parseWindowArgs(args);
 	if (!parsed.ok) {
-		ctx.ui.notify(`mc config: ${parsed.error}`, "error");
+		ctx.ui.notify(`mc window: ${parsed.error}`, "error");
 		return;
 	}
 	state.windowConfig = parsed.config;
@@ -115,27 +130,26 @@ type SlashCommand = Parameters<ExtensionAPI["registerCommand"]>[1];
 export function registerCommands(pi: ExtensionAPI, cachedModels: () => Model<Api>[]): void {
 	// /mc is an alias: same definition object registered under a second name.
 	const manageContextCommand: SlashCommand = {
-		description: "Review, select, compress, or delete messages from the model's context; 'auto [focus]' runs the context-autoselect subagent right away, 'config' sets the context-window limit (alias: /mc)",
+		description: "Review, select, compress, or delete messages from the model's context; 'auto [focus]' runs the context-autoselect subagent right away, 'window' shows/sets the context-window limit (alias: /mc)",
 		getArgumentCompletions(prefix: string): AutocompleteItem[] | null {
 			const items: AutocompleteItem[] = [];
 			if ("auto".startsWith(prefix)) {
 				items.push({ value: "auto", label: "auto — run the context-autoselect subagent now, optionally with a focus description" });
 			}
-			if ("config".startsWith(prefix)) {
-				items.push({ value: "config", label: "config — context window limit: bare opens a dialogue, 'config off' disables, 'config <tool|assistant|user> <N>' sets it" });
+			if ("window".startsWith(prefix)) {
+				items.push({ value: "window", label: "window — show the current context-window setting" });
 			}
-			if (prefix.startsWith("config ")) {
-				const sub = prefix.slice("config ".length);
-				for (const m of ["off", "tool", "assistant", "user"]) {
-					if (m.startsWith(sub)) {
-						items.push({
-							value: `config ${m}`,
-							label:
-								m === "off"
-									? "config off — disable window filtering"
-									: `config ${m} <N> — keep the latest N ${m === "tool" ? "tool calls" : m === "assistant" ? "assistant messages and tool calls" : "user, assistant and tool messages"}`,
-						});
-					}
+			if (prefix.startsWith("window ")) {
+				const sub = prefix.slice("window ".length);
+				const subs: [string, string][] = [
+					["edit", "window edit — open the interactive dialogue (needs a terminal)"],
+					["off", "window off — disable window filtering"],
+					["tool", "window tool <N> — keep the latest N tool calls"],
+					["assistant", "window assistant <N> — keep the latest N assistant messages and tool calls"],
+					["user", "window user <N> — keep the latest N user, assistant and tool units each"],
+				];
+				for (const [value, label] of subs) {
+					if (value.startsWith(sub)) items.push({ value: `window ${value}`, label });
 				}
 			}
 			const models = cachedModels();
@@ -153,8 +167,8 @@ export function registerCommands(pi: ExtensionAPI, cachedModels: () => Model<Api
 				return;
 			}
 
-			if (trimmed === "config" || trimmed.startsWith("config ")) {
-				await runConfigCommand(pi, ctx, trimmed.slice("config".length).trim());
+			if (trimmed === "window" || trimmed.startsWith("window ")) {
+				await runWindowCommand(pi, ctx, trimmed.slice("window".length).trim());
 				return;
 			}
 
