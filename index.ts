@@ -7,7 +7,8 @@
  *   /manage_context auto [focus]         run the context-autoselect subagent right away
  *   /manage_context <provider>/<modelId> set the compression model, then open the picker
  *   /manage_context model                print the currently configured compression model
- *   /manage_context window               interactive context-window dialogue (mode off|tool|assistant|user + window N)
+ *   /manage_context window               show the current context-window setting
+ *   /manage_context window edit          interactive context-window dialogue (mode off|tool|assistant|user + window N)
  *   /manage_context window off           disable context-window filtering
  *   /manage_context window <mode> <N>    keep only the latest N units per kind of that category visible to the model
  *   /export_context [filename.md]        write the summarized context as a markdown file to the current dir
