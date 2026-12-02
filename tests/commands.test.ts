@@ -1,19 +1,18 @@
 /**
  * Tests for the /manage_context argument parsing: the optional `auto`
  * argument that runs the context-autoselect subagent right away, and the
- * `window` subcommand that sets the context-window limit.
+ * `window` subcommand that shows/sets the context-window limit.
  */
 import { describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { parseAutoArgs, registerCommands } from "../src/commands.ts";
 import { loadState } from "../src/state.ts";
-import { makeHarness } from "./helpers.ts";
+import { customEntry, makeHarness } from "./helpers.ts";
 
 type CommandHandler = (args: string, ctx: never) => Promise<void>;
 
 /** Register the commands on a harness pi (appendEntry-backed) and return the /manage_context handler. */
-function setup() {
-	const entries: SessionEntry[] = [];
+function setup(entries: SessionEntry[] = []) {
 	const { pi: basePi, ctx, notifies } = makeHarness(entries);
 	const registerCommand = vi.fn();
 	const pi = Object.assign(basePi, { registerCommand }) as unknown as ExtensionAPI;
@@ -80,9 +79,31 @@ describe("/mc window subcommand", () => {
 		expect(entries).toHaveLength(0);
 	});
 
-	it("bare 'window' without a UI warns instead of opening a dialogue", async () => {
+	it("bare 'window' displays the current setting and persists nothing (no UI needed)", async () => {
 		const { handler, ctx, notifies, entries } = setup();
 		await handler("window", ctx as never);
+		expect(notifies.at(-1)).toContain("Context window: off");
+		expect(entries).toHaveLength(0);
+	});
+
+	it("bare 'window' shows a session-set window with its source", async () => {
+		const entries: SessionEntry[] = [
+			customEntry("s1", "manage-context", {
+				version: 3,
+				marks: {},
+				readHookEnabled: false,
+				windowConfig: { mode: "assistant", window: 5 },
+			}),
+		];
+		const { handler, ctx, notifies } = setup(entries);
+		await handler("window", ctx as never);
+		expect(notifies.at(-1)).toContain("assistant ≤ 5");
+		expect(notifies.at(-1)).toContain("set this session");
+	});
+
+	it("'window edit' without a UI warns instead of opening a dialogue", async () => {
+		const { handler, ctx, notifies, entries } = setup();
+		await handler("window edit", ctx as never);
 		expect(notifies.at(-1)).toContain("interactive terminal");
 		expect(entries).toHaveLength(0);
 	});

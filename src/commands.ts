@@ -57,22 +57,37 @@ async function runAutoSelectCommand(pi: ExtensionAPI, ctx: ExtensionCommandConte
 }
 
 /**
- * Handle the `/mc window` subcommand: bare `window` opens the interactive
- * dialogue (needs a UI); `window off` / `window <tool|assistant|user> <N>`
- * set the window directly and persist it as the session's windowConfig
- * override (which takes precedence over the agent-dir settings.json).
+ * Handle the `/mc window` subcommand:
+ *   bare `window`            → display the current window setting (no UI needed)
+ *   `window edit`            → open the interactive dialogue (needs a UI)
+ *   `window off`             → disable window filtering
+ *   `window <tool|assistant|user> <N>` → set mode + window directly
+ * Set values persist as the session's windowConfig override, which takes
+ * precedence over the agent-dir settings.json default.
  */
 async function runWindowCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext, args: string): Promise<void> {
 	const state = loadState(ctx);
+	const settingsDefault = loadSettingsWindowConfig();
 	if (args === "") {
+		const current = resolveWindowConfig(state, settingsDefault);
+		const source = state.windowConfig !== undefined ? "set this session" : "default from settings.json";
+		ctx.ui.notify(
+			isWindowActive(current)
+				? `Context window: ${current.mode} ≤ ${current.window} (${source})`
+				: `Context window: off (${source})`,
+			"info",
+		);
+		return;
+	}
+	if (args === "edit") {
 		if (!ctx.hasUI) {
 			ctx.ui.notify(
-				"mc window needs an interactive terminal — use '/mc window <tool|assistant|user> <N>' or '/mc window off'",
+				"mc window edit needs an interactive terminal — use '/mc window <tool|assistant|user> <N>' or '/mc window off'",
 				"warning",
 			);
 			return;
 		}
-		const current = resolveWindowConfig(state, loadSettingsWindowConfig());
+		const current = resolveWindowConfig(state, settingsDefault);
 		await ctx.ui.custom<void>(
 			(tui, theme, _kb, done) =>
 				new WindowConfigView(
@@ -88,7 +103,7 @@ async function runWindowCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext, 
 				),
 			{ overlay: true, overlayOptions: { width: "100%", maxHeight: "100%" } },
 		);
-		const active = resolveWindowConfig(state, loadSettingsWindowConfig());
+		const active = resolveWindowConfig(state, settingsDefault);
 		ctx.ui.notify(
 			isWindowActive(active) ? `Context window: ${active.mode} ≤ ${active.window}` : "Context window filtering off",
 			"info",
@@ -115,25 +130,27 @@ type SlashCommand = Parameters<ExtensionAPI["registerCommand"]>[1];
 export function registerCommands(pi: ExtensionAPI, cachedModels: () => Model<Api>[]): void {
 	// /mc is an alias: same definition object registered under a second name.
 	const manageContextCommand: SlashCommand = {
-		description: "Review, select, compress, or delete messages from the model's context; 'auto [focus]' runs the context-autoselect subagent right away, 'window' sets the context-window limit (alias: /mc)",
+		description: "Review, select, compress, or delete messages from the model's context; 'auto [focus]' runs the context-autoselect subagent right away, 'window' shows/sets the context-window limit (alias: /mc)",
 		getArgumentCompletions(prefix: string): AutocompleteItem[] | null {
 			const items: AutocompleteItem[] = [];
 			if ("auto".startsWith(prefix)) {
 				items.push({ value: "auto", label: "auto — run the context-autoselect subagent now, optionally with a focus description" });
 			}
 			if ("window".startsWith(prefix)) {
-				items.push({ value: "window", label: "window — context window limit: bare opens a dialogue, 'window off' disables, 'window <tool|assistant|user> <N>' sets it" });
+				items.push({ value: "window", label: "window — show the current context-window setting" });
 			}
 			if (prefix.startsWith("window ")) {
 				const sub = prefix.slice("window ".length);
-				for (const m of ["off", "tool", "assistant", "user"]) {
+				for (const m of ["edit", "off", "tool", "assistant", "user"]) {
 					if (m.startsWith(sub)) {
 						items.push({
 							value: `window ${m}`,
 							label:
-								m === "off"
-									? "window off — disable window filtering"
-									: `window ${m} <N> — keep the latest N ${m === "tool" ? "tool calls" : m === "assistant" ? "assistant messages and tool calls" : "user, assistant and tool messages"}`,
+								m === "edit"
+									? "window edit — open the interactive dialogue (needs a terminal)"
+									: m === "off"
+										? "window off — disable window filtering"
+										: `window ${m} <N> — keep the latest N ${m === "tool" ? "tool calls" : m === "assistant" ? "assistant messages and tool calls" : "user, assistant and tool messages"}`,
 						});
 					}
 				}
