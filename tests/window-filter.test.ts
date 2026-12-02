@@ -234,7 +234,7 @@ describe("handleContext (context hook)", () => {
 	});
 });
 
-describe("parseWindowConfigArgs (/mc config args)", () => {
+describe("parseWindowConfigArgs (/mc window args)", () => {
 	it("parses 'off' and '<mode> <N>'", () => {
 		expect(parseWindowConfigArgs("off")).toEqual({ ok: true, config: NO_WINDOW });
 		expect(parseWindowConfigArgs("tool 10")).toEqual({ ok: true, config: { mode: "tool", window: 10 } });
