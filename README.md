@@ -18,7 +18,8 @@ pi install --global git:github.com/wedgeCountry/pi-manage-context.git # global
 | `/manage_context auto [focus]` (alias `/mc auto [focus]`) | Run the `context-autoselect` subagent right away (no picker), optionally with a focus description; unselected units are hidden on the next model turn |
 | `/manage_context <provider>/<modelId>` | Set the compression model, then open the picker |
 | `/manage_context model` | Print the configured compression model |
-| `/manage_context window` (alias `/mc window`) | Interactive context-window dialogue: one mode (`off`/`tool`/`assistant`/`user`) + a window N |
+| `/manage_context window` (alias `/mc window`) | Show the current context-window setting |
+| `/manage_context window edit` | Interactive context-window dialogue: one mode (`off`/`tool`/`assistant`/`user`) + a window N |
 | `/manage_context window off` | Disable context-window filtering for this session |
 | `/manage_context window <tool\|assistant\|user> <N>` | Set the window directly: keep only the latest N units per kind of that category |
 | `/export_context [filename.md]` | Export the summarized context as markdown (timestamped name if omitted) |
@@ -56,17 +57,23 @@ window (`window: assistant ≤ 10`) and out-of-window rows are greyed with a
 
 ### Changing the window
 
-Interactively in the TUI:
+Show the current setting (works without an interactive terminal):
 
 ```
 /mc window
+```
+
+Edit interactively in the TUI:
+
+```
+/mc window edit
 ```
 
 opens a dialogue with two rows — **mode** (`←`/`→` or Space cycles
 `off` → `tool` → `assistant` → `user`) and **window** (type digits, Backspace
 deletes, `←`/`→` adjusts). `Enter` saves, `Esc`/`Ctrl+C` cancels.
 
-Or directly, without opening the dialogue (also works in a headless session):
+Or set it directly, without opening the dialogue (also works in a headless session):
 
 ```
 /mc window tool 10       # keep only the latest 10 tool-call units
