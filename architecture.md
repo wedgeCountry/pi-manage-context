@@ -43,7 +43,7 @@ all go through `visibleTurnUnits()` (`src/turn-units.ts`) — the single
 - `index.ts` — pure wiring only: registers hooks, tools, commands.
 - `src/hooks.ts` — session event handlers (`context`, two `tool_result`
   auto-unselect hooks) and the pure unit matchers.
-- `src/commands.ts` — the three slash commands.
+- `src/commands.ts` — the slash commands and window-config dialog wiring.
 - Tools follow the pi-small-models pattern: `src/tool_definitions/<tool>.ts`
   holds the pure static definition (name, label, description, typebox
   schema), and `src/tools/createTool.ts` provides the shared factory —

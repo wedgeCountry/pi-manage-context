@@ -19,7 +19,7 @@ pi install --global git:github.com/wedgeCountry/pi-manage-context.git # global
 | `/manage_context <provider>/<modelId>` | Set the compression model, then open the picker |
 | `/manage_context model` | Print the configured compression model |
 | `/manage_context window` (alias `/mc window`) | Show the current context-window setting |
-| `/manage_context window edit` | Interactive context-window dialogue: one mode (`off`/`tool`/`assistant`/`user`) + a window N |
+| `/mc_window` | Open the interactive context-window dialogue without arguments: one mode (`off`/`tool`/`assistant`/`user`) + a window N |
 | `/manage_context window off` | Disable context-window filtering for this session |
 | `/manage_context window <tool\|assistant\|user> <N>` | Set the window directly: keep only the latest N units per kind of that category |
 | `/export_context [filename.md]` | Export the summarized context as markdown (timestamped name if omitted) |
@@ -44,7 +44,7 @@ export, or the model's context.
 
 ## Context window limiting
 
-`/mc window` sets a single window limit: a **mode** (`tool`, `assistant` or
+The window configuration sets a single limit: a **mode** (`tool`, `assistant` or
 `user`) and a **window** N. While active, only the latest N units *per message
 kind* of that category reach the model — tool = tool-call units, assistant =
 assistant messages + tool calls, user = all of those + user messages. Older
@@ -63,13 +63,13 @@ Show the current setting (works without an interactive terminal):
 /mc window
 ```
 
-Edit interactively in the TUI:
+Edit interactively in the TUI with the standalone, parameterless command:
 
 ```
-/mc window edit
+/mc_window
 ```
 
-opens a dialogue with two rows — **mode** (`←`/`→` or Space cycles
+This opens a dialogue with two rows — **mode** (`←`/`→` or Space cycles
 `off` → `tool` → `assistant` → `user`) and **window** (type digits, Backspace
 deletes, `←`/`→` adjusts). `Enter` saves, `Esc`/`Ctrl+C` cancels.
 
@@ -92,8 +92,8 @@ As a session-independent default, set it in `~/.pi/agent/settings.json`
 { "manage-context": { "mode": "assistant", "window": 10 } }
 ```
 
-Anything set via `/mc window` is stored in the session state and overrides the
-file for that session — including `/mc window off`.
+Anything set via `/mc_window` or `/mc window` is stored in the session state and
+overrides the file for that session — including `/mc window off`.
 
 ## Agent tools
 

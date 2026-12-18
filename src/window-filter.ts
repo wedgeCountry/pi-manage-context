@@ -10,9 +10,9 @@
  * keeps the latest N assistant messages AND the latest N tool-call units).
  *
  * Configuration sources, in precedence order:
- *   1. state.windowConfig — set via /mc window, persisted in the session
- *      state; when present it fully replaces the settings.json default
- *      (so "off" can override a settings.json value).
+ *   1. state.windowConfig — set via /mc_window or /mc window, persisted in
+ *      the session state; when present it fully replaces the settings.json
+ *      default (so "off" can override a settings.json value).
  *   2. <agentDir>/settings.json under the "manage-context" key, e.g.
  *      { "manage-context": { "mode": "assistant", "window": 10 } }.
  *      Missing file / invalid JSON / missing key / wrong types → off.
@@ -65,8 +65,8 @@ export function isWindowActive(config: WindowConfig): boolean {
 }
 
 /**
- * Resolve the effective window config: a persisted /mc window block wins
- * over the settings.json default; absent block means inherit settings.
+ * Resolve the effective window config: a persisted window block wins over
+ * the settings.json default; absent block means inherit settings.
  */
 export function resolveWindowConfig(state: ManageContextState, settingsConfig?: WindowConfig): WindowConfig {
 	if (state.windowConfig !== undefined) return normalizeWindowConfig(state.windowConfig);
