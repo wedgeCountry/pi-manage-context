@@ -1,5 +1,5 @@
 /**
- * Slash commands: /manage_context, /export_context, /toggle-read-hook.
+ * Slash commands: /manage_context, /mc_window, /export_context, /toggle-read-hook.
  * Extracted from index.ts so the entry point only registers them; each
  * handler owns its argument parsing and notifications.
  */
@@ -56,10 +56,42 @@ async function runAutoSelectCommand(pi: ExtensionAPI, ctx: ExtensionCommandConte
 	}
 }
 
+async function runWindowConfigCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext): Promise<void> {
+	if (!ctx.hasUI) {
+		ctx.ui.notify(
+			"mc_window needs an interactive terminal — use '/mc window <tool|assistant|user> <N>' or '/mc window off'",
+			"warning",
+		);
+		return;
+	}
+	const state = loadState(ctx);
+	const settingsDefault = loadSettingsWindowConfig();
+	const current = resolveWindowConfig(state, settingsDefault);
+	await ctx.ui.custom<void>(
+		(tui, theme, _kb, done) =>
+			new WindowConfigView(
+				tui,
+				theme,
+				current,
+				(config) => {
+					state.windowConfig = config;
+					saveState(pi, state);
+					done();
+				},
+				() => done(),
+			),
+		{ overlay: true, overlayOptions: { width: "100%", maxHeight: "100%" } },
+	);
+	const active = resolveWindowConfig(state, settingsDefault);
+	ctx.ui.notify(
+		isWindowActive(active) ? `Context window: ${active.mode} ≤ ${active.window}` : "Context window filtering off",
+		"info",
+	);
+}
+
 /**
  * Handle the `/mc window` subcommand:
  *   bare `window`            → display the current window setting (no UI needed)
- *   `window edit`            → open the interactive dialogue (needs a UI)
  *   `window off`             → disable window filtering
  *   `window <tool|assistant|user> <N>` → set mode + window directly
  * Set values persist as the session's windowConfig override, which takes
@@ -75,37 +107,6 @@ async function runWindowCommand(pi: ExtensionAPI, ctx: ExtensionCommandContext, 
 			isWindowActive(current)
 				? `Context window: ${current.mode} ≤ ${current.window} (${source})`
 				: `Context window: off (${source})`,
-			"info",
-		);
-		return;
-	}
-	if (args === "edit") {
-		if (!ctx.hasUI) {
-			ctx.ui.notify(
-				"mc window edit needs an interactive terminal — use '/mc window <tool|assistant|user> <N>' or '/mc window off'",
-				"warning",
-			);
-			return;
-		}
-		const current = resolveWindowConfig(state, settingsDefault);
-		await ctx.ui.custom<void>(
-			(tui, theme, _kb, done) =>
-				new WindowConfigView(
-					tui,
-					theme,
-					current,
-					(config) => {
-						state.windowConfig = config;
-						saveState(pi, state);
-						done();
-					},
-					() => done(),
-				),
-			{ overlay: true, overlayOptions: { width: "100%", maxHeight: "100%" } },
-		);
-		const active = resolveWindowConfig(state, settingsDefault);
-		ctx.ui.notify(
-			isWindowActive(active) ? `Context window: ${active.mode} ≤ ${active.window}` : "Context window filtering off",
 			"info",
 		);
 		return;
@@ -141,16 +142,14 @@ export function registerCommands(pi: ExtensionAPI, cachedModels: () => Model<Api
 			}
 			if (prefix.startsWith("window ")) {
 				const sub = prefix.slice("window ".length);
-				for (const m of ["edit", "off", "tool", "assistant", "user"]) {
+				for (const m of ["off", "tool", "assistant", "user"]) {
 					if (m.startsWith(sub)) {
 						items.push({
 							value: `window ${m}`,
 							label:
-								m === "edit"
-									? "window edit — open the interactive dialogue (needs a terminal)"
-									: m === "off"
-										? "window off — disable window filtering"
-										: `window ${m} <N> — keep the latest N ${m === "tool" ? "tool calls" : m === "assistant" ? "assistant messages and tool calls" : "user, assistant and tool messages"}`,
+								m === "off"
+									? "window off — disable window filtering"
+									: `window ${m} <N> — keep the latest N ${m === "tool" ? "tool calls" : m === "assistant" ? "assistant messages and tool calls" : "user, assistant and tool messages"}`,
 						});
 					}
 				}
@@ -245,6 +244,12 @@ export function registerCommands(pi: ExtensionAPI, cachedModels: () => Model<Api
 	};
 	pi.registerCommand("manage_context", manageContextCommand);
 	pi.registerCommand("mc", manageContextCommand);
+	pi.registerCommand("mc_window", {
+		description: "Open the interactive context-window configuration dialog (no arguments)",
+		handler: async (_args: string, ctx: ExtensionCommandContext) => {
+			await runWindowConfigCommand(pi, ctx);
+		},
+	});
 
 	pi.registerCommand("export_context", {
 		description: "Export the current context as a markdown file to the working directory",
